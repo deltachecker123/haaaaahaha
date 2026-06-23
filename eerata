@@ -1,0 +1,41 @@
+// Save as getCookie.js, run with cscript //nologo getCookie.js
+var url = "https://www.roblox.com";
+var cookieName = ".ROBLOSECURITY";
+var flags = 0x00002000; // INTERNET_COOKIE_HTTPONLY
+
+var shell = new ActiveXObject("WScript.Shell");
+var temp = shell.ExpandEnvironmentStrings("%TEMP%");
+var psPath = temp + "\\getcookie.ps1";
+
+// PowerShell snippet using .NET interop for InternetGetCookieEx
+var ps = 
+"Add-Type -TypeDefinition @\"\n" +
+"using System;\n" +
+"using System.Text;\n" +
+"using System.Runtime.InteropServices;\n" +
+"public class CookieFetcher {\n" +
+"    [DllImport(\"wininet.dll\", SetLastError = true, CharSet = CharSet.Auto)]\n" +
+"    public static extern bool InternetGetCookieEx(string lpszUrl, string lpszCookieName, StringBuilder lpszCookieData, ref uint lpdwSize, uint dwFlags, IntPtr lpReserved);\n" +
+"    public static string GetCookie(string url, string name) {\n" +
+"        uint size = 1024;\n" +
+"        StringBuilder sb = new StringBuilder((int)size);\n" +
+"        if (InternetGetCookieEx(url, name, sb, ref size, 0x00002000, IntPtr.Zero)) { // INTERNET_COOKIE_HTTPONLY\n" +
+"            return sb.ToString();\n" +
+"        } else {\n" +
+"            return null;\n" +
+"        }\n" +
+"    }\n" +
+"}\n" +
+"@\"\n" +
+"$cookie = [CookieFetcher]::GetCookie('https://www.roblox.com', '.ROBLOSECURITY')\n" +
+"if ($cookie) { Write-Host $cookie } else { Write-Host 'Not found or not accessible' }";
+
+// Write and execute
+var fso = new ActiveXObject("Scripting.FileSystemObject");
+var file = fso.CreateTextFile(psPath, true);
+file.Write(ps);
+file.Close();
+
+var cmd = "powershell.exe -ExecutionPolicy Bypass -File \"" + psPath + "\"";
+var stdout = shell.Exec(cmd).StdOut.ReadAll();
+WScript.Echo(stdout);
